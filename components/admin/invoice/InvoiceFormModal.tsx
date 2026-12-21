@@ -4,6 +4,7 @@ import type {
   InvoiceDocument,
   InvoiceItem,
   InvoiceStatus,
+  PaymentAccount,
   ServiceItem,
   PricingPlan,
 } from "@/lib/cms-types";
@@ -33,6 +34,9 @@ import {
   Wrench,
   ChevronDown,
   User,
+  Wallet,
+  Landmark,
+  Settings2,
 } from "lucide-react";
 
 interface InvoiceFormModalProps {
@@ -41,6 +45,7 @@ interface InvoiceFormModalProps {
   onSaved: (invoice: InvoiceDocument) => void;
   initialData?: InvoiceDocument | null;
   existingCount?: number;
+  onManagePaymentAccounts?: () => void;
 }
 
 const inputClass =
@@ -52,9 +57,16 @@ export default function InvoiceFormModal({
   onSaved,
   initialData,
   existingCount = 0,
+  onManagePaymentAccounts,
 }: InvoiceFormModalProps) {
   const { data: dbServices } = useCollection<ServiceItem>("services");
   const { data: dbPricing } = useCollection<PricingPlan>("pricing");
+  const { data: dbPaymentAccounts } =
+    useCollection<PaymentAccount>("paymentAccounts");
+
+  const activePaymentAccounts = dbPaymentAccounts.filter(
+    (acc) => acc.enabled !== false
+  );
 
   const availableServices = dbServices.length > 0 ? dbServices : defaultServices;
   const availablePricing = dbPricing.length > 0 ? dbPricing : defaultPricing;
@@ -264,6 +276,7 @@ export default function InvoiceFormModal({
           accountNumber: paymentInfo.accountNumber.trim(),
           accountHolder: paymentInfo.accountHolder.trim(),
           notes: paymentInfo.notes?.trim() || "",
+          paymentType: paymentInfo.paymentType || "bank",
         },
       };
 
@@ -776,48 +789,133 @@ export default function InvoiceFormModal({
 
           {/* Section 5: Info Rekening & Catatan */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Rekening Pembayaran */}
+            {/* Rekening & E-Wallet Pembayaran */}
             <div className="space-y-3 p-4 rounded-xl bg-[#0a0a0a] border border-neutral-800">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-300">
-                INFO REKENING PEMBAYARAN
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-300">
+                  INFO REKENING & E-WALLET
+                </div>
+                {onManagePaymentAccounts && (
+                  <button
+                    type="button"
+                    onClick={onManagePaymentAccounts}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-neutral-900 border border-neutral-700 hover:border-white text-[10px] text-neutral-300 hover:text-white transition cursor-pointer"
+                  >
+                    <Settings2 className="w-3 h-3" />
+                    <span>Atur</span>
+                  </button>
+                )}
               </div>
 
-              <div>
-                <label className="block text-[10px] text-neutral-400 mb-1">Nama Bank</label>
-                <input
-                  type="text"
-                  value={paymentInfo.bankName}
-                  onChange={(e) => setPaymentInfo({ ...paymentInfo, bankName: e.target.value })}
-                  className={inputClass}
-                  required
-                />
-              </div>
+              {activePaymentAccounts.length > 0 ? (
+                <div className="space-y-2">
+                  <p className="text-[10px] text-neutral-500 leading-relaxed">
+                    Semua metode pembayaran aktif ({activePaymentAccounts.length})
+                    akan otomatis ditampilkan pada cetakan invoice A4 & teks WA.
+                  </p>
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                    {activePaymentAccounts.map((acc) => {
+                      const isEwallet = acc.type === "ewallet";
+                      return (
+                        <div
+                          key={acc.id}
+                          className="p-2.5 rounded-lg bg-[#141414] border border-neutral-800 flex items-center gap-2.5"
+                        >
+                          <div
+                            className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${
+                              isEwallet
+                                ? "bg-cyan-950/40 border-cyan-800/40 text-cyan-400"
+                                : "bg-indigo-950/40 border-indigo-800/40 text-indigo-400"
+                            }`}
+                          >
+                            {isEwallet ? (
+                              <Wallet className="w-3.5 h-3.5" />
+                            ) : (
+                              <Landmark className="w-3.5 h-3.5" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-white text-[11px] truncate">
+                                {acc.providerName}
+                              </span>
+                              <span className="text-[9px] px-1 py-0.5 rounded bg-neutral-900 border border-neutral-700 text-neutral-400 uppercase">
+                                {isEwallet ? "E-Wallet" : "Bank"}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-neutral-300 tracking-wide">
+                              {acc.accountNumber}{" "}
+                              <span className="text-neutral-500">
+                                • {acc.accountHolder}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-[10px] text-amber-400/90 leading-relaxed">
+                    Belum ada rekening/e-wallet aktif di pengaturan master.
+                    Data fallback di bawah akan digunakan sementara.
+                  </p>
+                  <div>
+                    <label className="block text-[10px] text-neutral-400 mb-1">
+                      Nama Bank
+                    </label>
+                    <input
+                      type="text"
+                      value={paymentInfo.bankName}
+                      onChange={(e) =>
+                        setPaymentInfo({
+                          ...paymentInfo,
+                          bankName: e.target.value,
+                        })
+                      }
+                      className={inputClass}
+                      required
+                    />
+                  </div>
 
-              <div>
-                <label className="block text-[10px] text-neutral-400 mb-1">Nomor Rekening</label>
-                <input
-                  type="text"
-                  value={paymentInfo.accountNumber}
-                  onChange={(e) =>
-                    setPaymentInfo({ ...paymentInfo, accountNumber: e.target.value })
-                  }
-                  className={inputClass}
-                  required
-                />
-              </div>
+                  <div>
+                    <label className="block text-[10px] text-neutral-400 mb-1">
+                      Nomor Rekening
+                    </label>
+                    <input
+                      type="text"
+                      value={paymentInfo.accountNumber}
+                      onChange={(e) =>
+                        setPaymentInfo({
+                          ...paymentInfo,
+                          accountNumber: e.target.value,
+                        })
+                      }
+                      className={inputClass}
+                      required
+                    />
+                  </div>
 
-              <div>
-                <label className="block text-[10px] text-neutral-400 mb-1">Atas Nama Rekening</label>
-                <input
-                  type="text"
-                  value={paymentInfo.accountHolder}
-                  onChange={(e) =>
-                    setPaymentInfo({ ...paymentInfo, accountHolder: e.target.value })
-                  }
-                  className={inputClass}
-                  required
-                />
-              </div>
+                  <div>
+                    <label className="block text-[10px] text-neutral-400 mb-1">
+                      Atas Nama Rekening
+                    </label>
+                    <input
+                      type="text"
+                      value={paymentInfo.accountHolder}
+                      onChange={(e) =>
+                        setPaymentInfo({
+                          ...paymentInfo,
+                          accountHolder: e.target.value,
+                        })
+                      }
+                      className={inputClass}
+                      required
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Catatan & Ketentuan */}

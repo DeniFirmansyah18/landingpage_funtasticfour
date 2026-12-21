@@ -6,12 +6,17 @@ import {
   deleteItem,
   addItem,
 } from "@/lib/hooks/useFirestore";
-import type { InvoiceDocument, InvoiceStatus } from "@/lib/cms-types";
+import type {
+  InvoiceDocument,
+  InvoiceStatus,
+  PaymentAccount,
+} from "@/lib/cms-types";
 import { formatRupiah } from "@/lib/invoice-utils";
 import { toast } from "@/components/admin/Toast";
 import ConfirmModal from "@/components/admin/ConfirmModal";
 import InvoiceFormModal from "@/components/admin/invoice/InvoiceFormModal";
 import InvoicePrintView from "@/components/admin/invoice/InvoicePrintView";
+import PaymentAccountsModal from "@/components/admin/invoice/PaymentAccountsModal";
 import {
   FileText,
   Plus,
@@ -26,10 +31,18 @@ import {
   User,
   Sparkles,
   Loader2,
+  Wallet,
 } from "lucide-react";
 
 export default function AdminInvoicePage() {
   const { data: invoices, loading } = useCollection<InvoiceDocument>("invoices");
+  const { data: paymentAccounts } =
+    useCollection<PaymentAccount>("paymentAccounts");
+
+  const activePaymentAccounts = useMemo(
+    () => paymentAccounts.filter((acc) => acc.enabled !== false),
+    [paymentAccounts]
+  );
 
   // State management
   const [searchQuery, setSearchQuery] = useState("");
@@ -41,6 +54,8 @@ export default function AdminInvoicePage() {
 
   const [isPrintOpen, setIsPrintOpen] = useState(false);
   const [printInvoice, setPrintInvoice] = useState<InvoiceDocument | null>(null);
+
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
 
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [seedingSample, setSeedingSample] = useState(false);
@@ -225,7 +240,19 @@ export default function AdminInvoicePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setIsPaymentModalOpen(true)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-neutral-700 bg-neutral-900 text-xs font-mono text-neutral-200 hover:text-white hover:border-white transition cursor-pointer"
+          >
+            <Wallet className="w-4 h-4 text-emerald-400" />
+            <span>Rekening / E-Wallet</span>
+            <span className="px-1.5 py-0.5 rounded-md bg-neutral-800 text-[10px] font-bold text-neutral-300">
+              {activePaymentAccounts.length}
+            </span>
+          </button>
+
           {invoices.length === 0 && (
             <button
               onClick={handleCreateSampleInvoice}
@@ -559,6 +586,7 @@ export default function AdminInvoicePage() {
           }}
           initialData={editingInvoice}
           existingCount={invoices.length}
+          onManagePaymentAccounts={() => setIsPaymentModalOpen(true)}
         />
       )}
 
@@ -571,8 +599,15 @@ export default function AdminInvoicePage() {
             setPrintInvoice(null);
           }}
           invoice={printInvoice}
+          paymentAccounts={activePaymentAccounts}
         />
       )}
+
+      {/* Payment Accounts Modal (Bank & E-Wallet Management) */}
+      <PaymentAccountsModal
+        isOpen={isPaymentModalOpen}
+        onClose={() => setIsPaymentModalOpen(false)}
+      />
 
       {/* Delete Confirmation Modal */}
       <ConfirmModal

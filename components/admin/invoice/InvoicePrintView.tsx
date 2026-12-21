@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import type { InvoiceDocument } from "@/lib/cms-types";
+import type { InvoiceDocument, PaymentAccount } from "@/lib/cms-types";
 import { formatRupiah } from "@/lib/invoice-utils";
 import { toast } from "@/components/admin/Toast";
 import {
@@ -10,28 +10,51 @@ import {
   Check,
   CreditCard,
   FileCheck,
+  Wallet,
+  Landmark,
 } from "lucide-react";
 
 interface InvoicePrintViewProps {
   invoice: InvoiceDocument | null;
   isOpen: boolean;
   onClose: () => void;
+  paymentAccounts?: PaymentAccount[];
 }
 
 export default function InvoicePrintView({
   invoice,
   isOpen,
   onClose,
+  paymentAccounts = [],
 }: InvoicePrintViewProps) {
   const [copied, setCopied] = useState(false);
 
   if (!isOpen || !invoice) return null;
+
+  const activeAccounts = paymentAccounts.filter((acc) => acc.enabled !== false);
 
   const handlePrint = () => {
     window.print();
   };
 
   const handleCopyWhatsAppMessage = () => {
+    const paymentSection =
+      activeAccounts.length > 0
+        ? activeAccounts
+            .map((acc) => {
+              const isEwallet = acc.type === "ewallet";
+              const label = isEwallet ? "E-Wallet" : "Bank";
+              const numLabel = isEwallet ? "No. E-Wallet" : "No. Rekening";
+              return `• ${label}: ${acc.providerName}\n  ${numLabel}: ${acc.accountNumber}\n  A/N: ${acc.accountHolder}`;
+            })
+            .join("\n\n")
+        : (() => {
+            const isEwallet = invoice.paymentInfo.paymentType === "ewallet";
+            const label = isEwallet ? "E-Wallet" : "Bank";
+            const numLabel = isEwallet ? "No. E-Wallet" : "No. Rekening";
+            return `${label}: ${invoice.paymentInfo.bankName}\n${numLabel}: ${invoice.paymentInfo.accountNumber}\nA/N: ${invoice.paymentInfo.accountHolder}`;
+          })();
+
     const text = `Halo Kak ${invoice.client.name}, berikut adalah rincian invoice tagihan dari Funtastic Four:
 
 📄 *No. Invoice:* ${invoice.invoiceNumber}
@@ -43,10 +66,8 @@ export default function InvoicePrintView({
 *Rincian Item:*
 ${invoice.items.map((it, idx) => `${idx + 1}. ${it.name} (${it.quantity}x) - ${formatRupiah(it.total)}`).join("\n")}
 
-*Pembayaran dapat ditransfer ke:*
-Bank: ${invoice.paymentInfo.bankName}
-No. Rekening: ${invoice.paymentInfo.accountNumber}
-A/N: ${invoice.paymentInfo.accountHolder}
+*Pembayaran dapat dilakukan melalui:*
+${paymentSection}
 
 Terima kasih atas kerja samanya!`;
 
@@ -323,32 +344,90 @@ Terima kasih atas kerja samanya!`;
           {/* Totals & Calculations */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-4 pb-6 border-t border-neutral-200">
             {/* Payment Method Details */}
-            <div className="p-4 bg-neutral-50 border border-neutral-200 rounded-xl space-y-2 text-xs">
+            <div className="p-4 bg-neutral-50 border border-neutral-200 rounded-xl space-y-2.5 text-xs">
               <div className="flex items-center gap-2 font-mono font-bold uppercase tracking-wider text-neutral-700 text-[11px]">
                 <CreditCard className="w-4 h-4 text-neutral-600" />
-                METODE TRANSFER PEMBAYARAN:
+                METODE PEMBAYARAN:
               </div>
-              <div className="font-mono space-y-1 text-neutral-800 pt-1">
-                <div>
-                  <span className="text-neutral-500">Bank:</span>{" "}
-                  <span className="font-bold">{invoice.paymentInfo.bankName}</span>
+
+              {activeAccounts.length > 0 ? (
+                <div className="space-y-2.5 pt-1">
+                  {activeAccounts.map((acc) => {
+                    const isEwallet = acc.type === "ewallet";
+                    return (
+                      <div
+                        key={acc.id}
+                        className="p-2.5 bg-white border border-neutral-200 rounded-lg font-mono space-y-0.5 text-neutral-800"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 font-bold text-neutral-900">
+                            {isEwallet ? (
+                              <Wallet className="w-3.5 h-3.5 text-neutral-600 shrink-0" />
+                            ) : (
+                              <Landmark className="w-3.5 h-3.5 text-neutral-600 shrink-0" />
+                            )}
+                            <span>{acc.providerName}</span>
+                          </div>
+                          <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-neutral-100 border border-neutral-200 text-neutral-600">
+                            {isEwallet ? "E-Wallet" : "Bank"}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2 text-[11px]">
+                          <span className="text-neutral-500">
+                            {isEwallet ? "No. E-Wallet:" : "No. Rekening:"}
+                          </span>
+                          <span className="font-bold text-sm tracking-wider text-neutral-900">
+                            {acc.accountNumber}
+                          </span>
+                        </div>
+                        <div className="text-[11px]">
+                          <span className="text-neutral-500">Atas Nama:</span>{" "}
+                          <span className="font-bold">{acc.accountHolder}</span>
+                        </div>
+                        {acc.notes && (
+                          <div className="text-[10px] text-neutral-500 italic pt-0.5">
+                            {acc.notes}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-                <div>
-                  <span className="text-neutral-500">No. Rekening:</span>{" "}
-                  <span className="font-bold text-sm tracking-wider bg-white px-2 py-0.5 border border-neutral-200 rounded">
-                    {invoice.paymentInfo.accountNumber}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-neutral-500">Atas Nama:</span>{" "}
-                  <span className="font-bold">{invoice.paymentInfo.accountHolder}</span>
-                </div>
-                {invoice.paymentInfo.notes && (
-                  <div className="text-[11px] text-neutral-600 italic pt-1 border-t border-neutral-200">
-                    {invoice.paymentInfo.notes}
+              ) : (
+                <div className="font-mono space-y-1 text-neutral-800 pt-1">
+                  <div>
+                    <span className="text-neutral-500">
+                      {invoice.paymentInfo.paymentType === "ewallet"
+                        ? "E-Wallet:"
+                        : "Bank:"}
+                    </span>{" "}
+                    <span className="font-bold">
+                      {invoice.paymentInfo.bankName}
+                    </span>
                   </div>
-                )}
-              </div>
+                  <div>
+                    <span className="text-neutral-500">
+                      {invoice.paymentInfo.paymentType === "ewallet"
+                        ? "No. E-Wallet:"
+                        : "No. Rekening:"}
+                    </span>{" "}
+                    <span className="font-bold text-sm tracking-wider bg-white px-2 py-0.5 border border-neutral-200 rounded">
+                      {invoice.paymentInfo.accountNumber}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-neutral-500">Atas Nama:</span>{" "}
+                    <span className="font-bold">
+                      {invoice.paymentInfo.accountHolder}
+                    </span>
+                  </div>
+                  {invoice.paymentInfo.notes && (
+                    <div className="text-[11px] text-neutral-600 italic pt-1 border-t border-neutral-200">
+                      {invoice.paymentInfo.notes}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Calculations Column */}

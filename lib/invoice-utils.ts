@@ -104,11 +104,31 @@ export function calculateInvoiceTotals(
   };
 }
 
+export const BANK_PROVIDER_PRESETS = [
+  "Bank Central Asia (BCA)",
+  "Bank Mandiri",
+  "Bank Negara Indonesia (BNI)",
+  "Bank Rakyat Indonesia (BRI)",
+  "Bank Syariah Indonesia (BSI)",
+  "Bank CIMB Niaga",
+  "Bank Jago",
+  "SeaBank",
+];
+
+export const EWALLET_PROVIDER_PRESETS = [
+  "GoPay",
+  "DANA",
+  "OVO",
+  "ShopeePay",
+  "LinkAja",
+];
+
 export const defaultInvoicePaymentInfo: InvoicePaymentInfo = {
   bankName: "Bank Central Asia (BCA)",
   accountNumber: "8410928312",
   accountHolder: "Funtastic Four Studio",
   notes: "Sertakan nomor invoice pada berita transfer dan kirimkan bukti pembayaran ke WhatsApp resmi.",
+  paymentType: "bank",
 };
 
 export const defaultInvoiceNotes =
