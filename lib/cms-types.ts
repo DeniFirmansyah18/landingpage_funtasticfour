@@ -125,11 +125,27 @@ export interface InvoiceClient {
   address?: string;
 }
 
+export type PaymentAccountType = "bank" | "ewallet";
+
+export interface PaymentAccount {
+  id: string;
+  type: PaymentAccountType; // "bank" | "ewallet"
+  providerName: string;     // e.g. "Bank Central Asia (BCA)", "GoPay", "DANA"
+  accountNumber: string;    // Account number or e-wallet phone number
+  accountHolder: string;    // Account holder name
+  enabled: boolean;         // Enable / disable toggle
+  notes?: string;           // Optional note
+  order?: number;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
 export interface InvoicePaymentInfo {
   bankName: string;
   accountNumber: string;
   accountHolder: string;
   notes?: string;
+  paymentType?: PaymentAccountType;
 }
 
 export interface InvoiceDocument {
